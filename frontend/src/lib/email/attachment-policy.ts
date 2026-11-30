@@ -54,6 +54,21 @@ export function portalFlyerUrl(productId: string, loNmls?: string | null): strin
   return `${PORTAL_BASE}/api/public/programs/${encodeURIComponent(nmls)}/flyers/${encodeURIComponent(productId)}?style=standard`;
 }
 
+/** Where this app is served; links in outbound email have to be absolute. */
+export const APP_BASE = (process.env.NEXT_PUBLIC_APP_URL || "https://gmccmvp-two.vercel.app").replace(/\/+$/, "");
+
+export function isSharedFlyerId(id: string): boolean {
+  return /^[a-f0-9]{32}$/.test(id);
+}
+
+/**
+ * The exact PDF behind a flyer shown in an email (flyer-share.ts): the same
+ * LO, property and realtor as the picture, unlike portalFlyerUrl.
+ */
+export function sharedFlyerUrl(id: string): string {
+  return `${APP_BASE}/api/flyer/${id}`;
+}
+
 export function flyerLinkLine(url: string): string {
   return `Program flyer (PDF): ${url}`;
 }

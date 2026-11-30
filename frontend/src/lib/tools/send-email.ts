@@ -4,6 +4,7 @@ import { z } from "zod";
 import { sendMailAs, type GraphFileAttachment, type GraphMessage } from "@/lib/graph-client";
 import { attachableFlyerBase64 } from "@/lib/email/flyer-pdf-compact";
 import { getArtifact } from "@/lib/tools/flyer-store";
+import { shareFlyerPdf } from "@/lib/email/flyer-share";
 import { getDb, verifyIdToken } from "@/lib/firestore-admin";
 import { lastSentTo } from "@/lib/campaigns/engine";
 import {
@@ -220,6 +221,9 @@ export function createSendEmailTool(auth: AuthContext, ledger?: SendLedger) {
               console.error("[sendEmail] could not re-render flyer image smaller:", err);
             }
           }
+          // Link the picture to this very PDF (its property and realtor
+          // included), not to the portal's stock flyer for the program.
+          const pdfUrl = await shareFlyerPdf(Buffer.from(entry.base64, "base64"), entry.productId);
           embedded.push({
             ...image,
             id: f.flyerRef,
@@ -227,13 +231,13 @@ export function createSendEmailTool(auth: AuthContext, ledger?: SendLedger) {
               input.programName && toEmbed.length === 1
                 ? input.programName
                 : (entry.productId ?? "GMCC program").replace(/-/g, " "),
-            ...(entry.productId ? { pdfUrl: portalFlyerUrl(entry.productId, auth.loNmls) } : {}),
+            ...(pdfUrl ? { pdfUrl } : {}),
           });
           usedBase64 += image.base64.length;
           sentFlyers.push({
             delivery: "embedded",
             productId: entry.productId,
-            ...(entry.productId ? { url: portalFlyerUrl(entry.productId, auth.loNmls) } : {}),
+            ...(pdfUrl ? { url: pdfUrl } : {}),
           });
         } else if (f.flyerDelivery === "attach") {
           let pdfBase64 = entry.base64;

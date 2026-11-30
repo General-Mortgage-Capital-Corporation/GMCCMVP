@@ -8,6 +8,8 @@ import {
   describeFlyerDelivery,
   mentionsAttachment,
   portalFlyerUrl,
+  isSharedFlyerId,
+  sharedFlyerUrl,
 } from "./attachment-policy.ts";
 
 test("mentionsAttachment catches the phrases the drafts actually use", () => {
@@ -51,4 +53,12 @@ test("describeFlyerDelivery never calls a linked or missing flyer attached", () 
   assert.equal(describeFlyerDelivery("attached", { sizeKB: 1743 }), "attached (1.7 MB PDF)");
   assert.equal(describeFlyerDelivery("linked", { reason: "3.9 MB is over Outlook's attachment limit" }), "linked, not attached (3.9 MB is over Outlook's attachment limit)");
   assert.equal(describeFlyerDelivery("none", { reason: "no flyer template" }), "no flyer (no flyer template)");
+});
+
+test("a shared flyer link is absolute and its id is strictly hex", () => {
+  const id = "0123456789abcdef0123456789abcdef";
+  assert.match(sharedFlyerUrl(id), /^https:\/\/[^/]+\/api\/flyer\/0123456789abcdef0123456789abcdef$/);
+  assert.ok(isSharedFlyerId(id));
+  assert.ok(!isSharedFlyerId("../agent-campaign-flyers/x"));
+  assert.ok(!isSharedFlyerId(id.toUpperCase()));
 });

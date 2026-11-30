@@ -1,5 +1,6 @@
 "use client";
 
+import { flyerBlobFromResponse } from "@/lib/email/flyer-embed";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   RentCastListing,
@@ -263,7 +264,7 @@ export default function PropertyModal({ listing, onClose }: PropertyModalProps) 
           }),
         });
         if (!res.ok) return null;
-        return await res.blob();
+        return await flyerBlobFromResponse(res);
       } catch {
         return null;
       }

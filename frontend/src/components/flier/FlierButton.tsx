@@ -1,5 +1,6 @@
 "use client";
 
+import { flyerBlobFromResponse } from "@/lib/email/flyer-embed";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -198,7 +199,7 @@ export default function FlierButton({
         return null;
       }
 
-      return await res.blob();
+      return await flyerBlobFromResponse(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Flyer generation failed.");
       return null;

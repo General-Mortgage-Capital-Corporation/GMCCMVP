@@ -22,6 +22,7 @@ import {
   defaultEmbedIds,
   describeFlyerCounts,
   flyerImageFromBlob,
+  flyerLinkFor,
   flyerImagesHtml,
   inlineFlyerAttachment,
   pdfShareBytes,
@@ -359,7 +360,7 @@ export default function MultiEmailModal({
     // Prepare each flyer: an image for the ones shown in the email, a PDF for
     // the rest. If an image can't be made, that flyer goes as a PDF instead.
     const embedded: EmbeddedFlyer[] = [];
-    const pdfs: { id: string; name: string; base64: string }[] = [];
+    const pdfs: { id: string; name: string; base64: string; url?: string }[] = [];
     let failed = 0;
     // What each PDF may weigh so they all fit next to the shown flyers; a
     // bigger one comes back shrunk rather than becoming a link.
@@ -381,7 +382,9 @@ export default function MultiEmailModal({
                 flyer: {
                   id,
                   title: p.name,
-                  pdfUrl: portalFlyerUrl(id, getLOInfo().nmls),
+                  // The PDF this picture was made from, or no link at all: the
+                  // portal's stock flyer has no property or realtor on it.
+                  pdfUrl: flyerLinkFor(imageBlob),
                   ...(await flyerImageFromBlob(imageBlob, blobToBase64)),
                 },
               };
@@ -389,7 +392,7 @@ export default function MultiEmailModal({
           }
           const blob = await fetchPdf(id, "pdf", pdfMaxBytes);
           if (!blob) throw new Error(`Failed to generate ${id} flyer`);
-          return { kind: "pdf" as const, pdf: { id, name: `${id}-flyer.pdf`, base64: await blobToBase64(blob) } };
+          return { kind: "pdf" as const, pdf: { id, name: `${id}-flyer.pdf`, base64: await blobToBase64(blob), url: flyerLinkFor(blob) } };
         }),
       );
       for (const r of results) {
@@ -414,7 +417,7 @@ export default function MultiEmailModal({
       embedded.reduce((n, f) => n + f.base64.length, 0) + (summaryAttachment?.contentBytes.length ?? 0);
     const { fit: attachedPdfs, overflow: linkedPdfs } = splitByBudget(pdfs, used);
     const sendBody = linkedPdfs.reduce(
-      (text, pdf) => appendFlyerLink(text, portalFlyerUrl(pdf.id, getLOInfo().nmls)),
+      (text, pdf) => appendFlyerLink(text, pdf.url ?? portalFlyerUrl(pdf.id, getLOInfo().nmls)),
       body,
     );
     const flyerNote = describeFlyerCounts({ embedded: embedded.length, attached: attachedPdfs.length, linked: linkedPdfs.length, failed });

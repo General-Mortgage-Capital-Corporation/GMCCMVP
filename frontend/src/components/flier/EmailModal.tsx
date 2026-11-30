@@ -18,6 +18,7 @@ import { getLOInfo } from "@/lib/lo-info-store";
 import { MAX_ATTACH_BYTES, appendFlyerLink, mentionsAttachment, portalFlyerUrl } from "@/lib/email/attachment-policy";
 import {
   flyerImageFromBlob,
+  flyerLinkFor,
   flyerImagesHtml,
   inlineFlyerAttachment,
   splitByBudget,
@@ -287,7 +288,9 @@ export default function EmailModal({
     if (flyerMode === "embed") {
       const imageBlob = await fetchPdf("jpeg");
       if (imageBlob) {
-        embedded = { id: productId, title: programName, pdfUrl, ...(await flyerImageFromBlob(imageBlob, blobToBase64)) };
+        // Link the picture to the PDF it was made from, or to nothing: the
+        // portal's stock flyer has no property or realtor on it.
+        embedded = { id: productId, title: programName, pdfUrl: flyerLinkFor(imageBlob), ...(await flyerImageFromBlob(imageBlob, blobToBase64)) };
       }
     }
 
@@ -314,7 +317,7 @@ export default function EmailModal({
         flyerNote = fellBack ? `${fellBack}the flyer is attached as a PDF.` : "The flyer is attached as a PDF.";
       } else {
         attachments = [];
-        sendBody = appendFlyerLink(body, pdfUrl);
+        sendBody = appendFlyerLink(body, flyerLinkFor(pdfBlob) ?? pdfUrl);
         flyerNote = fellBack
           ? `${fellBack}the flyer is linked (too large to attach).`
           : "The flyer is linked (too large to attach).";
