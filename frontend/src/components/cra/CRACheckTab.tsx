@@ -1,5 +1,6 @@
 "use client";
 
+import { flyerBlobFromResponse } from "@/lib/email/flyer-embed";
 import { useEffect, useState, useRef, useCallback } from "react";
 import AddressAutocomplete from "@/components/AddressAutocomplete";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -310,7 +311,7 @@ export default function CRACheckTab() {
           }),
         });
         if (!res.ok) return null;
-        return await res.blob();
+        return await flyerBlobFromResponse(res);
       } catch { return null; }
     },
     [user, signIn, getIdToken, listing, realtorInfo, propertyImage, zillowPhotos],

@@ -32,7 +32,11 @@ export interface EmbeddedFlyer extends FlyerImage {
   id: string;
   /** Program name, used for the alt text. */
   title: string;
-  /** The PDF behind the image, when there is a public link to it. */
+  /**
+   * The PDF behind the image, when there is a public link to it. It must be
+   * the same flyer as the picture: a property flyer links to its own saved
+   * copy (flyer-share.ts), never to the portal's stock flyer for the program.
+   */
   pdfUrl?: string;
 }
 
@@ -202,6 +206,26 @@ export function describeFlyerCounts(counts: { embedded: number; attached: number
     counts.failed ? `${counts.failed} could not be generated and was left out` : "",
   ].filter(Boolean);
   return parts.length ? parts.join(", ") : "no flyers";
+}
+
+/**
+ * Browser only. /api/generate-flier answers a jpeg request with the picture
+ * and, in X-Flyer-Url, the link to the PDF it was made from. The fetchers hand
+ * back a bare Blob, so the link rides along here.
+ */
+const flyerLinks = new WeakMap<Blob, string>();
+
+/** The response body as a Blob, remembering the flyer's PDF link if it came with one. */
+export async function flyerBlobFromResponse(res: Response): Promise<Blob> {
+  const blob = await res.blob();
+  const url = res.headers.get("X-Flyer-Url");
+  if (url) flyerLinks.set(blob, url);
+  return blob;
+}
+
+/** The PDF link that came with a flyer picture, if any. */
+export function flyerLinkFor(blob: Blob): string | undefined {
+  return flyerLinks.get(blob);
 }
 
 /** Browser only: a rendered flyer JPEG as base64 plus its pixel size. */

@@ -7,7 +7,9 @@ import {
   defaultEmbedIds,
   describeFlyerCounts,
   flyerContentId,
+  flyerBlobFromResponse,
   flyerImagesHtml,
+  flyerLinkFor,
   inlineFlyerAttachment,
   PAIR_DISPLAY_WIDTH,
   pdfShareBytes,
@@ -97,4 +99,16 @@ test("attached PDFs share what is left after the shown flyers", () => {
   assert.ok(pdfShareBytes(4, 2) < pdfShareBytes(3, 2));
   assert.ok(pdfShareBytes(4, 2) * 2 + 2 * embedImageSpec(2).maxBytes <= MAX_ATTACH_BYTES);
   assert.equal(pdfShareBytes(20, 0), 300 * 1024);
+});
+
+test("a flyer picture carries the link to the PDF it was made from", async () => {
+  const withLink = await flyerBlobFromResponse(
+    new Response("jpeg", { headers: { "X-Flyer-Url": "https://app.test/api/flyer/abc" } }),
+  );
+  assert.equal(flyerLinkFor(withLink), "https://app.test/api/flyer/abc");
+  // No saved copy: the picture is not a link, rather than a link to some other flyer.
+  const bare = await flyerBlobFromResponse(new Response("jpeg"));
+  assert.equal(flyerLinkFor(bare), undefined);
+  const html = flyerImagesHtml([{ ...flyer, pdfUrl: flyerLinkFor(bare) }]);
+  assert.ok(!html.includes("<a "));
 });

@@ -5,6 +5,7 @@ import { renderFlyerImage } from "@/lib/email/flyer-image";
 import { imageSpecForBytes } from "@/lib/email/flyer-embed";
 import { attachableFlyerPdf } from "@/lib/email/flyer-pdf-compact";
 import { fetchWithRetry } from "@/lib/email/retry-flyer-fetch";
+import { shareFlyerPdf } from "@/lib/email/flyer-share";
 
 export const runtime = "nodejs";
 
@@ -122,9 +123,15 @@ export async function POST(req: NextRequest) {
     // format: "jpeg" = page 1 as an image, for embedding in an email body.
     if (body.format === "jpeg") {
       // maxBytes on a jpeg = this image's share of the message (several flyers shown).
-      const image = await renderFlyerImage(new Uint8Array(pdfBytes), imageSpecForBytes(Number(body.maxBytes) || undefined));
+      // The picture links to the PDF it was made from (X-Flyer-Url), so what
+      // the recipient opens has the same LO, property and realtor on it.
+      const [image, flyerUrl] = await Promise.all([
+        renderFlyerImage(new Uint8Array(pdfBytes), imageSpecForBytes(Number(body.maxBytes) || undefined)),
+        shareFlyerPdf(new Uint8Array(pdfBytes), productId),
+      ]);
       return new Response(Buffer.from(image.base64, "base64"), {
         headers: {
+          ...(flyerUrl ? { "X-Flyer-Url": flyerUrl } : {}),
           "Content-Type": "image/jpeg",
           "Content-Disposition": `inline; filename="${safeProductId}-flyer.jpg"`,
         },
@@ -142,8 +149,13 @@ export async function POST(req: NextRequest) {
         console.error("[generate-flier] could not shrink the flyer:", productId, err);
       }
     }
+    // Still too big to attach: the sender will link it, so give them a link
+    // to this flyer rather than the portal's stock one.
+    const overBudget = Number.isFinite(maxBytes) && maxBytes > 0 && pdfOut.byteLength > maxBytes;
+    const flyerUrl = overBudget ? await shareFlyerPdf(new Uint8Array(pdfBytes), productId) : null;
     return new Response(Buffer.from(pdfOut), {
       headers: {
+        ...(flyerUrl ? { "X-Flyer-Url": flyerUrl } : {}),
         ...(compacted ? { "X-Flyer-Compacted": "1" } : {}),
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${safeProductId}-flier.pdf"`,
