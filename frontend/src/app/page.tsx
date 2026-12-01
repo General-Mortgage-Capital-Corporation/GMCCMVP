@@ -18,6 +18,7 @@ import FollowUpDashboard from "@/components/FollowUpDashboard";
 import ChatTab from "@/components/chat/ChatTab";
 import PartnerFlyersTab from "@/components/flyers/PartnerFlyersTab";
 import PartnerLeadIntakeBanner from "@/components/partner/PartnerLeadIntakeBanner";
+import LoLeadIntakeBanner from "@/components/LoLeadIntakeBanner";
 import dynamic from "next/dynamic";
 const PropertyModal = dynamic(() => import("@/components/PropertyModal"), { ssr: false });
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -578,6 +579,8 @@ export default function Home() {
 
       {/* Partner sessions: the owning LO's lead-intake (survey) link + QR. */}
       {isPartner && <PartnerLeadIntakeBanner />}
+      {/* LO sessions: their own lead-intake (High Net Worth survey) link + QR. */}
+      {!isPartner && <LoLeadIntakeBanner />}
 
       {/* AI Marketing Agent announcement banner */}
       {agentAnnounceVisible && !isPartner && (

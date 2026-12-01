@@ -54,6 +54,26 @@ export function surveyUrlForNmls(nmls: string): string | null {
 }
 
 /**
+ * The signed-in LO's own lead-intake link: the High Net Worth program-fit
+ * survey on the portal, keyed by the NMLS on their user doc. surveyUrl is
+ * null when no NMLS is on file (the portal can't build the link either).
+ */
+export async function getLoLeadLink(
+  email: string,
+): Promise<{ name: string; nmls: string; surveyUrl: string | null } | null> {
+  const db = getDb();
+  if (!db) return null;
+  const users = db.collection("users");
+  let snap = await users.doc(email).get();
+  if (!snap.exists && email !== email.toLowerCase()) snap = await users.doc(email.toLowerCase()).get();
+  if (!snap.exists) return null;
+  const data = snap.data() as { name?: unknown; displayName?: unknown; nmls?: unknown };
+  const str = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
+  const nmls = str(data.nmls).trim();
+  return { name: str(data.name) || str(data.displayName), nmls, surveyUrl: surveyUrlForNmls(nmls) };
+}
+
+/**
  * Load the partner's record off the owning LO's user doc, plus enough LO
  * identity for co-branding. Null when the record no longer exists (partner
  * deleted after the token was minted) — callers should treat that as 403.
