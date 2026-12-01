@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { useAuth } from "@/contexts/AuthContext";
-import { authedFetch } from "@/lib/authed-fetch";
 import { trackEvent } from "@/lib/posthog";
 
 /**
@@ -23,7 +22,7 @@ type LeadLink = { name: string; nmls: string; surveyUrl: string | null };
 let _cached: LeadLink | null = null;
 
 export default function LoLeadIntakeBanner() {
-  const { user } = useAuth();
+  const { user, getIdToken } = useAuth();
   const isLo = !!user && user.role !== "partner";
   const [link, setLink] = useState<LeadLink | null>(_cached);
   const [qr, setQr] = useState<string | null>(null);
@@ -33,17 +32,27 @@ export default function LoLeadIntakeBanner() {
   useEffect(() => {
     if (!isLo || _cached) return;
     let cancelled = false;
-    authedFetch("/api/lo/lead-link")
-      .then(async (res) => {
+    // Ask with this render's own token. authedFetch reads the token through a
+    // getter the auth provider re-registers in an effect that runs AFTER this
+    // one, so on the render where the login first appears it still has none
+    // and the request went out unsigned (401, strip never shown).
+    (async () => {
+      try {
+        const token = await getIdToken();
+        if (!token) return;
+        const res = await fetch("/api/lo/lead-link", { headers: { Authorization: `Bearer ${token}` } });
         if (!res.ok) return;
-        _cached = (await res.json()) as LeadLink;
-        if (!cancelled) setLink(_cached);
-      })
-      .catch(() => {});
+        const data = (await res.json()) as LeadLink;
+        _cached = data;
+        if (!cancelled) setLink(data);
+      } catch {
+        /* the strip is a nicety: no link, no strip */
+      }
+    })();
     return () => {
       cancelled = true;
     };
-  }, [isLo]);
+  }, [isLo, getIdToken]);
 
   const url = isLo ? (link?.surveyUrl ?? null) : null;
 
