@@ -38,6 +38,11 @@ FHA_HIGH_RATE_THRESHOLD = 5.5
 VA_HIGH_RATE_THRESHOLD = 6.0
 RECENT_PURCHASE_RATE_THRESHOLD = 6.75
 
+# Equity-line candidates: a first-mortgage rate at or below this is one the
+# borrower will not give up in a cash-out refi, so a second-lien equity line is
+# the way to reach their equity. Adjust as market rates move.
+ELOC_LOW_RATE_CEILING = 5.0
+
 
 def _months_ago_iso(n: int) -> str:
     return (date.today() - timedelta(days=n * 30)).isoformat()
@@ -193,6 +198,33 @@ PRESETS: list[Preset] = [
         primary_filter_keys=[
             "last_transfer_date_from", "last_transfer_date_to",
             "first_rate_min", "property_types",
+        ],
+    ),
+    Preset(
+        id="eloc_candidates",
+        name="Equity line candidates",
+        tagline="Low-rate first mortgage, lots of equity, no second loan",
+        why=(
+            "Owner-occupied homes with 40%+ equity and at least $100K "
+            "available, where the only loan is a first mortgage at 5% or "
+            "lower. These owners will not refinance away a low rate, so an "
+            "equity line (HELOC / ELOC) behind it is how they reach their "
+            "equity. Note: this is different from the 'Equity line (ELOC)' "
+            "loan-purpose chip, which only finds homes whose FIRST loan is "
+            "already an equity line (rare)."
+        ),
+        base_filters={
+            "first_rate_max": ELOC_LOW_RATE_CEILING,
+            "equity_percent_min": 40,
+            "available_equity_min": 100_000,
+            "number_loans_min": 1,
+            "number_loans_max": 1,
+            "owner_occupied": True,
+            "property_types": ["SFR", "CND"],
+        },
+        primary_filter_keys=[
+            "first_rate_min", "equity_percent_min", "available_equity_min",
+            "number_loans_max", "owner_occupied", "property_types",
         ],
     ),
 ]
