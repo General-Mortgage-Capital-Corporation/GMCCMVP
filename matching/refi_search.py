@@ -212,16 +212,19 @@ def _build_filter_criteria(filters: dict | None) -> list[dict]:
     # higher PR plan tiers (returns "cannot be used by this user" on Solo).
     # True (no loans)  -> NumberLoans = 0
     # False (has loan) -> NumberLoans >= 1
-    if filters.get("is_free_and_clear") is True:
-        add("NumberLoans", _range(0, 0))
-    elif filters.get("is_free_and_clear") is False:
-        add("NumberLoans", _range(1, None))
-
-    # Number of open liens
+    #
+    # Number of open loans (number_loans_min / _max): 1..1 = a first mortgage
+    # only (no second loan or equity line), 2+ = already has a second. An
+    # explicit loan count wins over free-and-clear, so the two never send two
+    # NumberLoans criteria that contradict each other.
     nl_min = filters.get("number_loans_min")
     nl_max = filters.get("number_loans_max")
     if nl_min is not None or nl_max is not None:
         add("NumberLoans", _range(nl_min, nl_max))
+    elif filters.get("is_free_and_clear") is True:
+        add("NumberLoans", _range(0, 0))
+    elif filters.get("is_free_and_clear") is False:
+        add("NumberLoans", _range(1, None))
 
     # Last transfer (sale) date
     lt = filters.get("last_transfer_date_range") or {}
@@ -249,16 +252,23 @@ def _build_filter_criteria(filters: dict | None) -> list[dict]:
 
 
 def build_pr_criteria(*, preset_id: str | None, geography: dict | None,
-                      filters: dict | None) -> list[dict]:
+                      filters: dict | None,
+                      filters_complete: bool = False) -> list[dict]:
     """Compose the full PropertyRadar Criteria array from a UI request.
 
     Preset base_filters are merged FIRST, then overridden by any keys the
     user explicitly set in `filters`. Empty/None values in `filters` do
     NOT override (they mean 'leave preset value alone'); to explicitly
     clear a preset filter, the UI sends the key set to False / 0 / [].
+
+    `filters_complete=True` means `filters` is the whole form as the LO sees
+    it (the UI starts it from the preset and the LO edits from there), so the
+    preset is NOT merged back in. Without it, a filter the LO removed from a
+    preset ("Owner-occupied: Either", an emptied rate box) was silently put
+    back and the search stayed as narrow as the preset.
     """
     merged_filters: dict[str, Any] = {}
-    if preset_id:
+    if preset_id and not filters_complete:
         preset = get_preset(preset_id)
         if not preset:
             raise RefiSearchError(f"unknown preset: {preset_id}")
@@ -636,9 +646,11 @@ def _has_purchasable_link(arr) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def preview(*, preset_id: str | None, geography: dict, filters: dict | None) -> dict:
+def preview(*, preset_id: str | None, geography: dict, filters: dict | None,
+            filters_complete: bool = False) -> dict:
     """Free preview: matching count + quota remaining."""
-    criteria = build_pr_criteria(preset_id=preset_id, geography=geography, filters=filters)
+    criteria = build_pr_criteria(preset_id=preset_id, geography=geography, filters=filters,
+                                 filters_complete=filters_complete)
     data = propertyradar.preview_search(criteria)
     return {
         "totalResultCount": data.get("totalResultCount"),
@@ -650,7 +662,8 @@ def preview(*, preset_id: str | None, geography: dict, filters: dict | None) -> 
 def search(*, preset_id: str | None, geography: dict, filters: dict | None,
            page: int = 0, limit: int = DEFAULT_PAGE_LIMIT,
            start: int | None = None,
-           enrich_tract: bool = True, use_cache: bool = True) -> dict:
+           enrich_tract: bool = True, use_cache: bool = True,
+           filters_complete: bool = False) -> dict:
     """Paid search: returns a page of rows enriched with tract data.
 
     Pagination accepts either an explicit row offset (`start`) or a page
@@ -668,7 +681,8 @@ def search(*, preset_id: str | None, geography: dict, filters: dict | None,
             raise RefiSearchError("page must be >= 0")
         start = page * limit
 
-    criteria = build_pr_criteria(preset_id=preset_id, geography=geography, filters=filters)
+    criteria = build_pr_criteria(preset_id=preset_id, geography=geography, filters=filters,
+                                 filters_complete=filters_complete)
     # Cache by absolute offset + limit so each distinct row window is its own
     # entry (equivalent to the old page+limit key for fixed-size pages).
     cache_key = _criteria_hash(criteria, page=start, limit=limit)

@@ -481,6 +481,7 @@ def refi_preview():
             preset_id=body.get("preset_id"),
             geography=body.get("geography") or {},
             filters=body.get("filters"),
+            filters_complete=bool(body.get("filters_complete")),
         )
         return jsonify({"success": True, **data})
     except refi_search.RefiSearchError as exc:
@@ -509,6 +510,7 @@ def refi_search_endpoint():
             limit=int(body.get("limit", refi_search.DEFAULT_PAGE_LIMIT)),
             enrich_tract=bool(body.get("enrich_tract", True)),
             use_cache=bool(body.get("use_cache", True)),
+            filters_complete=bool(body.get("filters_complete")),
         )
         return jsonify({"success": True, **data})
     except refi_search.RefiSearchError as exc:

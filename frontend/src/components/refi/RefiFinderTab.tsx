@@ -48,7 +48,7 @@ const PURPOSE_OPTIONS = [
   { value: "R&TRefi", label: "Rate-and-term refi" },
   { value: "CashOut", label: "Cash-out refi" },
   { value: "Construction", label: "Construction" },
-  { value: "ELOC", label: "Equity line (ELOC)" },
+  { value: "ELOC", label: "First loan is an equity line (ELOC)" },
   { value: "Reverse", label: "Reverse mortgage" },
   { value: "Wrap", label: "Wrap" },
 ] as const;
@@ -187,6 +187,8 @@ function summarizePreset(f: RefiFilters): string[] {
   }
 
   if (f.is_free_and_clear === true) out.push("Free-and-clear");
+  if (f.number_loans_max === 1) out.push("No 2nd loan");
+  else if ((f.number_loans_min ?? 0) >= 2) out.push("Has a 2nd loan");
 
   return out;
 }
@@ -514,7 +516,7 @@ export default function RefiFinderTab({
       const res = await authedFetch("/api/refi/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ preset_id: activePresetId, geography: geoForRequest, filters }),
+        body: JSON.stringify({ preset_id: activePresetId, geography: geoForRequest, filters, filters_complete: true }),
       });
       const data: PreviewResp = await res.json();
       if (!data.success) throw new Error(data.error ?? "Preview failed");
@@ -552,6 +554,8 @@ export default function RefiFinderTab({
         preset_id: activePresetId,
         geography: geoForRequest,
         filters,
+        // The form is the whole truth: a filter removed from the preset stays removed.
+        filters_complete: true,
         page: legacyPage,
         start,
         limit,
@@ -1109,7 +1113,7 @@ function NoAccessGate({ email }: { email: string | null }) {
 
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
           {[
-            ["Pick a scenario", "6 curated refi presets"],
+            ["Pick a scenario", "7 curated refi presets"],
             ["Preview free", "See the universe before you charge"],
             ["Direct contact", "Phones + emails per borrower"],
           ].map(([t, s]) => (
@@ -1316,6 +1320,16 @@ function FilterForm({ filters, onPatch, onClear, primaryKeys }: {
           <NumberField label="ARM resets within (months)" value={filters.first_arm_reset_within_months}
             onChange={(v) => onPatch({ first_arm_reset_within_months: v })} onClear={() => onClear("first_arm_reset_within_months")} />
         )}
+        {(isPrimary("number_loans_max") || isPrimary("number_loans_min") || showAll) && (
+          <TriToggle label="Second loan or equity line"
+            value={filters.number_loans_max === 1 ? true : (filters.number_loans_min ?? 0) >= 2 ? false : undefined}
+            onChange={(v) => onPatch(
+              v === true ? { number_loans_min: 1, number_loans_max: 1 }
+                : v === false ? { number_loans_min: 2, number_loans_max: undefined }
+                : { number_loans_min: undefined, number_loans_max: undefined },
+            )}
+            labels={{ true: "None (first mortgage only)", false: "Already has one", null: "Either" }} />
+        )}
         {showAll && <TriToggle label="Free and clear (no mortgage)" value={filters.is_free_and_clear} onChange={(v) => onPatch({ is_free_and_clear: v ?? undefined })} labels={{ true: "Only free-and-clear", false: "Has a mortgage", null: "Either" }} />}
         {showAll && <TriToggle label="Exclude distressed (foreclosure/bankruptcy)" value={filters.exclude_distressed} onChange={(v) => onPatch({ exclude_distressed: v ?? undefined })} labels={{ true: "Exclude distressed", false: "Include all", null: "Default" }} />}
       </div>
@@ -1351,7 +1365,7 @@ function TriToggle({ label, value, onChange, labels }: { label: string; value: b
       <div className="text-xs font-medium text-gray-700">{label}</div>
       <div className="mt-1.5 inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-xs">
         {([[null, labels.null], [true, labels.true], [false, labels.false]] as const).map(([v, lbl]) => {
-          const on = value === v;
+          const on = v === null ? value == null : value === v;
           return (
             <button key={String(v)} type="button" onClick={() => onChange(v)}
               className={`rounded-md px-2.5 py-1 font-medium transition-colors ${on ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}>
