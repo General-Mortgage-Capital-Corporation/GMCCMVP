@@ -1,3 +1,4 @@
+import { findAddressMatch } from "@/lib/address-match";
 import { tool } from "ai";
 import { z } from "zod";
 import { rentcastFetch, type Listing } from "@/lib/rentcast";
@@ -35,8 +36,9 @@ export const lookupPropertyTool = tool({
         };
       }
 
-      // Return the first (most relevant) listing with full detail
-      const l = listings[0];
+      // The searched house's own newest listing (the same house can come back
+      // more than once); otherwise the source's first result.
+      const l = findAddressMatch(address, listings) ?? listings[0];
       return {
         found: true,
         address: l.formattedAddress ?? l.addressLine1 ?? address,

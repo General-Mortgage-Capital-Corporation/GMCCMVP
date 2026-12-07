@@ -99,6 +99,7 @@ export default function CRACheckTab() {
     );
   }, [partnerProfile]);
   const [editRealtorOpen, setEditRealtorOpen] = useState(false);
+  const [listingNote, setListingNote] = useState<string | null>(null);
   const [propertyImage, setPropertyImage] = useState<string | undefined>(undefined);
   const [fileUploadError, setFileUploadError] = useState<string | undefined>(undefined);
   const uploadImgRef = useRef<HTMLInputElement>(null);
@@ -176,6 +177,7 @@ export default function CRACheckTab() {
     setPhotosError(undefined);
     setPropertyImage(undefined);
     setEditRealtorOpen(false);
+    setListingNote(null);
 
     trackEvent("cra_check", { address: address.trim() });
 
@@ -195,15 +197,16 @@ export default function CRACheckTab() {
         const searchRes = await authedFetch(`/api/search?${searchParams}`);
         if (!searchRes.ok) throw new Error("Search failed");
         const searchData = (await searchRes.json()) as SearchResponse;
-        if (searchData.success && searchData.listings.length > 0) {
-          // Use the first (best) match — sorted by distance from the
-          // searched address. The improved normalizeAddress (5-digit street
-          // number preservation + unit designator normalization) now makes
-          // the exact_match flag much more reliable, but we still use
-          // listings[0] even when exact_match is false because the closest
-          // result is usually the correct property under a slightly
-          // different RentCast formatting.
+        if (searchData.success && searchData.exact_match && searchData.listings.length > 0) {
+          // Only the searched house itself. When it is not found, listings[0]
+          // is the NEAREST OTHER listing — using it showed a neighbour's price,
+          // details and listing agent under the address the LO typed.
           rentcastListing = searchData.listings[0];
+          if (searchData.off_market) {
+            setListingNote(searchData.message ?? "Not an active listing in our data — the price may be out of date.");
+          }
+        } else if (searchData.success) {
+          setListingNote("No listing found for this exact address, so no price or listing details are shown.");
         }
       } catch {
         // RentCast lookup failed — continue with address-only matching
@@ -389,6 +392,11 @@ export default function CRACheckTab() {
                   {listing.price ? formatPrice(listing.price) : "Price Not Available"}
                 </h2>
                 <p className="mt-1 text-base text-gray-500">{searchedAddress}</p>
+                {listingNote && (
+                  <p className="mt-2 max-w-xl rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    {listingNote}
+                  </p>
+                )}
               </div>
               <div className="flex items-center gap-2 self-start sm:self-auto">
                 {listing.status && (
