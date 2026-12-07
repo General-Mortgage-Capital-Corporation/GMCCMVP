@@ -2,13 +2,13 @@ import { type NextRequest, NextResponse } from "next/server";
 import { rateLimit, getClientIp } from "@/lib/ratelimit";
 import {
   rentcastFetch,
-  normalizeAddress,
   attachDistancesAndSort,
   RentCastError,
   MAX_LIMIT,
   type Listing,
 } from "@/lib/rentcast";
 import { getCachedRentcastSearch, setCachedRentcastSearch } from "@/lib/redis-cache";
+import { findAddressMatch } from "@/lib/address-match";
 import { requireAuth, unauthorized } from "@/lib/require-auth";
 
 export const runtime = "nodejs";
@@ -96,6 +96,51 @@ export async function GET(req: NextRequest) {
         nearbyData = await cachedRentcastFetch(buildSpecificParams(5));
       }
 
+      // The searched house itself, compared part by part (number, street,
+      // unit, zip) so "E 6th St" / "East Sixth Street" are the same house and
+      // a neighbour never stands in for it.
+      const activeMatch = findAddressMatch(query, nearbyData);
+      if (activeMatch) {
+        return NextResponse.json({
+          success: true,
+          listings: [activeMatch],
+          total: 1,
+          exact_match: true,
+          message: null,
+        });
+      }
+
+      // Not among the active listings. The listing source often marks a house
+      // inactive while it is still for sale (or after a relist), so look for
+      // the house's own most recent listing before falling back to neighbours.
+      const anyStatusParams = new URLSearchParams({ limit: String(MAX_LIMIT), radius: "0.25" });
+      if (searchLat != null && searchLng != null) {
+        anyStatusParams.set("latitude", String(searchLat));
+        anyStatusParams.set("longitude", String(searchLng));
+      } else {
+        anyStatusParams.set("address", query);
+      }
+      let pastMatch: Listing | null = null;
+      try {
+        pastMatch = findAddressMatch(query, await cachedRentcastFetch(anyStatusParams));
+      } catch (err) {
+        console.warn("[search] any-status lookup failed:", err instanceof Error ? err.message : err);
+      }
+      if (pastMatch) {
+        const listed = typeof pastMatch.listedDate === "string" ? pastMatch.listedDate.slice(0, 10) : null;
+        return NextResponse.json({
+          success: true,
+          listings: [pastMatch],
+          total: 1,
+          exact_match: true,
+          off_market: true,
+          message:
+            `Our listing data does not show "${query}" as an active listing. ` +
+            `This is its most recent listing${listed ? ` (listed ${listed})` : ""} — ` +
+            `the price may be out of date, so check the current price before quoting.`,
+        });
+      }
+
       if (nearbyData.length === 0) {
         return NextResponse.json({
           success: true,
@@ -111,27 +156,6 @@ export async function GET(req: NextRequest) {
       const centerLon = searchLng ?? nearbyData[0].longitude ?? null;
       if (centerLat != null && centerLon != null) {
         attachDistancesAndSort(nearbyData, centerLat, centerLon);
-      }
-
-      // Check if any result is an address match (exact listing found)
-      const searchNorm = normalizeAddress(query);
-      const exactMatch = nearbyData.find((l) => {
-        const addrNorm = normalizeAddress(l.formattedAddress ?? "");
-        return (
-          searchNorm.includes(addrNorm) ||
-          addrNorm.includes(searchNorm) ||
-          addrNorm === searchNorm
-        );
-      });
-
-      if (exactMatch) {
-        return NextResponse.json({
-          success: true,
-          listings: [exactMatch],
-          total: 1,
-          exact_match: true,
-          message: null,
-        });
       }
 
       return NextResponse.json({

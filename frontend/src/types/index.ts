@@ -125,6 +125,8 @@ export interface SearchResponse {
   listings: RentCastListing[];
   total: number;
   exact_match: boolean;
+  /** The one listing returned is the searched house, but not an active listing — its price may be out of date. */
+  off_market?: boolean;
   message: string | null;
   error?: string;
 }
