@@ -15,6 +15,7 @@ export const PROGRAM_CONFIG: Record<string, { productId?: string; guidelineUrl?:
   // ── Hot Programs ──────────────────────────────────────────────────────────
   "GMCC Buy Without Sell First": { productId: "buy-without-sell-first", guidelineUrl:"https://netorgft1191593.sharepoint.com/:p:/r/sites/LOTraining/_layouts/15/Doc.aspx?sourcedoc=%7B06767681-9543-4612-B0CD-3E2C573C583C%7D&file=Essential%20-%20Buy%20without%20sale%20v2%206-25-2025.pptx&action=edit&mobileredirect=true" },
   "GMCC Universe":             { productId: "universe", guidelineUrl:"https://netorgft1191593.sharepoint.com/:p:/r/sites/LOTraining/Shared%20Documents/GMCC%20PPT/GMCC%20Universe%20V14%2004-05-2026.pptx?d=w87618e80f68b4a9f8426f85010a17222&csf=1&web=1&e=9CiVu0", ratesheetUrl: "https://netorgft1191593.sharepoint.com/:b:/r/sites/LOTraining/Shared%20Documents/GMCC%20Portfolio%20Ratesheet/GMCC%20Special%20Programs/Non-QM/GMCC%20Universe%204-20-2026%20Omicron.pdf?csf=1&web=1&e=Yerw9Q" },
+  "GMCC Massive":              { productId: "massive", guidelineUrl:"https://netorgft1191593.sharepoint.com/:p:/r/sites/LOTraining/_layouts/15/Doc.aspx?sourcedoc=%7B69FD90A8-BA34-4567-9C72-672A2EC19394%7D&file=GMCC%20Massive%20-%20NON%20Qm.pptx&action=edit&mobileredirect=true" },
   "GMCC: Diamond Express (Jumbo/Conforming) to $10M":      { productId: "diamond-express", guidelineUrl: "https://netorgft1191593.sharepoint.com/:p:/r/sites/LOTraining/Shared%20Documents/GMCC%20PPT/Essential%20-%20GMCC%20Diamond%20-%20Jumbo%20AUS%20.pptx?d=w390ee9388a094613a6bfbd6e8983d2e9&csf=1&web=1&e=JpDwhW" },
   "GMCC DSCR Rental Flow":     { productId: "dscr", guidelineUrl: GMCC_PPT_FOLDER },
   "GMCC: Ocean, Borrower Prepared P&L":                { productId: "ocean", guidelineUrl:"https://netorgft1191593.sharepoint.com/:p:/r/sites/LOTraining/Shared%20Documents/GMCC%20PPT/Essential%20-%20GMCC%20Ocean%2002-06-2026%20v4.pptx?d=w1c903e89e42b47518d6a8329783a3ece&csf=1&web=1&e=zhf5fT", ratesheetUrl: "https://netorgft1191593.sharepoint.com/:b:/r/sites/LOTraining/Shared%20Documents/GMCC%20Ocean%20Rate%20Sheet%202.3.2026.pdf?csf=1&web=1&e=pU18Bj" },
@@ -47,6 +48,7 @@ export function programHasFlyer(name: string): boolean {
 const HIGHLIGHTED_ORDER: string[] = [
   "GMCC Buy Without Sell First",
   "GMCC Universe",
+  "GMCC Massive",
   "GMCC: Diamond Express (Jumbo/Conforming) to $10M",
   "GMCC DSCR Rental Flow",
   "GMCC: Ocean, Borrower Prepared P&L",

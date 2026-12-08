@@ -13,6 +13,7 @@ const PROGRAM_TO_PRODUCT_ID: Record<string, string> = {
   // Hot Programs
   "GMCC Buy Without Sell First": "buy-without-sell-first",
   "GMCC Universe": "universe",
+  "GMCC Massive": "massive",
   "GMCC: Diamond Express (Jumbo/Conforming) to $10M": "diamond-express",
   "GMCC DSCR Rental Flow": "dscr",
   "GMCC: Ocean, Borrower Prepared P&L": "ocean",
